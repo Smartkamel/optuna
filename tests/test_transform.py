@@ -210,11 +210,6 @@ def test_transform_untransform_params_at_bounds(
 ) -> None:
     EPS = 1e-12
 
-    # Skip the following two conditions that do not clip in `_untransform_numerical_param`:
-    # 1. `IntDistribution(log=True)` without `transform_log`
-    if not transform_log and (isinstance(distribution, IntDistribution) and distribution.log):
-        return
-
     trans = _SearchSpaceTransform({"x0": distribution}, transform_log, transform_step)
 
     # Manually create round-off errors.
@@ -247,3 +242,74 @@ def test_untransform_stepped_float_uses_exact_midpoint(value: float, expected: f
     trans = _SearchSpaceTransform({"x": FloatDistribution(0.0, 0.75, step=0.25)})
 
     assert trans.untransform(np.array([value]))["x"] == expected
+
+
+@pytest.mark.parametrize(
+    ("distribution", "value", "expected"),
+    [
+        (IntDistribution(0, 3), math.nextafter(0.5, 0.0), 0),
+        (IntDistribution(0, 3), 0.5, 1),
+        (IntDistribution(0, 3), math.nextafter(0.5, 1.0), 1),
+        (IntDistribution(0, 6, step=2), math.nextafter(1.0, 0.0), 0),
+        (IntDistribution(0, 6, step=2), 1.0, 2),
+        (IntDistribution(0, 6, step=2), math.nextafter(1.0, 2.0), 2),
+    ],
+)
+def test_untransform_int_uses_exact_midpoint(
+    distribution: IntDistribution, value: float, expected: int
+) -> None:
+    trans = _SearchSpaceTransform({"x": distribution})
+
+    result = trans.untransform(np.array([value]))["x"]
+    assert isinstance(result, int)
+    assert result == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (0.0, 1),
+        (0.6, 1),
+        (math.nextafter(1.5, 0.0), 1),
+        (1.5, 2),
+        (10.4, 10),
+        (11.0, 10),
+    ],
+)
+def test_untransform_int_log_without_transform_log(value: float, expected: int) -> None:
+    distribution = IntDistribution(1, 10, log=True)
+    trans = _SearchSpaceTransform({"x": distribution}, transform_log=False, transform_step=True)
+
+    result = trans.untransform(np.array([value]))["x"]
+    assert isinstance(result, int)
+    assert result == expected
+    assert distribution._contains(result)
+
+
+@pytest.mark.parametrize(
+    "distribution",
+    [
+        FloatDistribution(0.0, 1e16),
+        FloatDistribution(1.0, 1e16, log=True),
+    ],
+)
+def test_untransform_float_large_high_strictly_below_high(distribution: FloatDistribution) -> None:
+    trans = _SearchSpaceTransform({"x": distribution})
+
+    result = trans.untransform(np.array([trans.bounds[0, 1]]))["x"]
+    assert distribution.low <= result < distribution.high
+
+
+@pytest.mark.parametrize(
+    "distribution",
+    [
+        FloatDistribution(3.0, 3.0),
+        FloatDistribution(3.0, 3.0, log=True),
+    ],
+)
+def test_untransform_single_float_round_trip(distribution: FloatDistribution) -> None:
+    trans = _SearchSpaceTransform({"x": distribution})
+
+    result = trans.untransform(trans.transform({"x": distribution.low}))["x"]
+    assert result == distribution.low
+    assert distribution._contains(result)
