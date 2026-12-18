@@ -247,12 +247,27 @@ def test_untransform_stepped_float_uses_exact_midpoint(value: float, expected: f
 @pytest.mark.parametrize(
     ("distribution", "value", "expected"),
     [
-        (IntDistribution(0, 3), math.nextafter(0.5, 0.0), 0),
+        (IntDistribution(0, 3), math.nextafter(0.5, -math.inf), 0),
         (IntDistribution(0, 3), 0.5, 1),
-        (IntDistribution(0, 3), math.nextafter(0.5, 1.0), 1),
-        (IntDistribution(0, 6, step=2), math.nextafter(1.0, 0.0), 0),
+        (IntDistribution(0, 3), math.nextafter(0.5, math.inf), 1),
+        (IntDistribution(0, 6, step=2), math.nextafter(1.0, -math.inf), 0),
         (IntDistribution(0, 6, step=2), 1.0, 2),
-        (IntDistribution(0, 6, step=2), math.nextafter(1.0, 2.0), 2),
+        (IntDistribution(0, 6, step=2), math.nextafter(1.0, math.inf), 2),
+        (IntDistribution(-3, 3), math.nextafter(0.5, -math.inf), 0),
+        (IntDistribution(-3, 3), 0.5, 1),
+        (IntDistribution(-3, 3), math.nextafter(0.5, math.inf), 1),
+        (IntDistribution(-3, 3), math.nextafter(-0.5, -math.inf), -1),
+        (IntDistribution(-3, 3), -0.5, 0),
+        (IntDistribution(-3, 3), math.nextafter(-0.5, math.inf), 0),
+        (IntDistribution(-4, 4, step=2), math.nextafter(-1.0, -math.inf), -2),
+        (IntDistribution(-4, 4, step=2), -1.0, 0),
+        (IntDistribution(-4, 4, step=2), math.nextafter(-1.0, math.inf), 0),
+        (IntDistribution(-4, 4, step=2), math.nextafter(1.0, -math.inf), 0),
+        (IntDistribution(-4, 4, step=2), 1.0, 2),
+        (IntDistribution(-4, 4, step=2), math.nextafter(1.0, math.inf), 2),
+        (IntDistribution(-10, 8, step=3), math.nextafter(-2.5, -math.inf), -4),
+        (IntDistribution(-10, 8, step=3), -2.5, -1),
+        (IntDistribution(-10, 8, step=3), math.nextafter(-2.5, math.inf), -1),
     ],
 )
 def test_untransform_int_uses_exact_midpoint(
@@ -262,6 +277,26 @@ def test_untransform_int_uses_exact_midpoint(
 
     result = trans.untransform(np.array([value]))["x"]
     assert isinstance(result, int)
+    assert result == expected
+
+
+@pytest.mark.parametrize(
+    ("distribution", "value", "expected"),
+    [
+        (FloatDistribution(-3.0, 3.0, step=1.0), math.nextafter(0.5, -math.inf), 0.0),
+        (FloatDistribution(-3.0, 3.0, step=1.0), 0.5, 1.0),
+        (FloatDistribution(-3.0, 3.0, step=1.0), math.nextafter(0.5, math.inf), 1.0),
+        (FloatDistribution(-0.75, 0.75, step=0.25), math.nextafter(-0.125, -math.inf), -0.25),
+        (FloatDistribution(-0.75, 0.75, step=0.25), -0.125, 0.0),
+        (FloatDistribution(-0.75, 0.75, step=0.25), math.nextafter(-0.125, math.inf), 0.0),
+    ],
+)
+def test_untransform_shifted_stepped_float_uses_exact_midpoint(
+    distribution: FloatDistribution, value: float, expected: float
+) -> None:
+    trans = _SearchSpaceTransform({"x": distribution})
+
+    result = trans.untransform(np.array([value]))["x"]
     assert result == expected
 
 

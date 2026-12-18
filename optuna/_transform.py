@@ -283,7 +283,7 @@ def _untransform_numerical_param(
         elif d.step is not None:
             index = (trans_param - d.low) / d.step
             lower = math.floor(index)
-            step_index = lower + 1 if index - lower >= 0.5 else lower
+            step_index = lower + 1 if trans_param >= d.low + (lower + 0.5) * d.step else lower
             param = float(min(max(step_index * d.step + d.low, d.low), d.high))
         else:
             if d.single():
@@ -295,11 +295,19 @@ def _untransform_numerical_param(
             param = int(round(math.exp(trans_param)))
             param = min(max(param, d.low), d.high)
         else:
-            index = (trans_param - d.low) / d.step
-            lower = math.floor(index)
-            step_index = lower + 1 if index - lower >= 0.5 else lower
-            param = step_index * d.step + d.low
-            param = min(max(param, d.low), d.high)
+            if trans_param <= d.low:
+                param = d.low
+            elif trans_param >= d.high:
+                param = d.high
+            else:
+                lower = (math.floor(trans_param) - d.low) // d.step
+                lower_val = lower * d.step + d.low
+                param = (
+                    lower_val + d.step
+                    if 2.0 * float(trans_param) >= 2 * lower_val + d.step
+                    else lower_val
+                )
+                param = min(max(param, d.low), d.high)
     else:
         assert False, "Should not reach. Unexpected distribution."
 
